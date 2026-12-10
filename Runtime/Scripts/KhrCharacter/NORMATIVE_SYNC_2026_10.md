@@ -1,17 +1,37 @@
 # October 2026 normative synchronization
 
-Specification: `Kjakubzak/glTF-private@9dc0781cebd1a24a0869aa98d2a3b902754ecd92`, updated below to
-`avatar_ext_normative@314c95c5` (the payload of KhronosGroup/glTF#2512 at 7ab5368a).
+Specification: KhronosGroup/glTF#2512 @ `7ab5368a87d1d303dff33ec5f9aad42752e84c78`
+(`extensions/2.0/Khronos/KHR_character*` and the two visibility-hint extensions). Same payload: the extension folders
+are identical in `Kjakubzak/glTF-private` `avatar_ext_normative@314c95c5`, where the changes below were reviewed as
+#250, #251, #254 and #256. The later sections were first written against an earlier draft and are updated where the
+specification changed.
 Package baseline: `Kjakubzak/UnityGLTF avatar_ext_normative@a7fb6367963ed553540a96c19730df8475a0dfff`.
 
-## Changes for specification 314c95c5
+## Changes in KhronosGroup/glTF#2512 @ 7ab5368a
 
-- **Suppression sums and clamps (glTF-private #251).** Each suppression contributes an attenuation: `amount * u[src]`
+- **Suppression sums and clamps.** Each suppression contributes an attenuation: `amount * u[src]`
   for `blend`, `amount` when `u[src] > threshold` (else `0`) for `block`, and `0` for an unsupported custom type.
   Per target, `v[t] = u[t] * (1 - clamp(sum, 0, 1))`; factors are no longer multiplied. `ExpressionDriverPipeline.
   Attenuation` replaces `SuppressionFactor`, which remains as an obsolete `1 - Attenuation` shim. The optional
   suppression `name` is now a defined member (`SuppressionEntry.Name` / `HasName`), preserved and re-exported, never
   used to resolve the target.
+- **Scale composes additively; rotation approximately additively.** Node `scale` and
+  `KHR_texture_transform` `scale` use `b + sum(s - n)` per component (both SHOULD). Rotations use this package's
+  method, chosen by the implementer because the specification only says SHOULD be approximately additive for small
+  rotations: `y = normalize(b * exp(sum(log(n^-1 * s))))`, each relative quaternion taken on the shorter arc and
+  the rotation vectors summed exactly. It is order-independent and exact for a shared axis. Boolean and integer
+  properties still select the highest active expression-array index. `ExpressionAggregateRecord.IsSingleWriter`,
+  `IsStandardSingleWriter` and `IsHostComposed` are now true only for Boolean and integer properties; `IsRotation`
+  is new. The "Shared targets and neutral state" policy below is superseded for scale and rotation.
+- **Visibility roles.** Both hint extensions carry `roles` (one or more distinct nonempty strings);
+  the single `role` is retired, and a hint with only `role` imposes no restriction (warning). View tags,
+  `IVisibilityRoleResolver`, `RenderUnsupportedRoles` and the `ViewTag*` constants are removed. Each query takes a
+  `VisibilityRoleContext` (the roles that apply in the view and the roles the application has logic for): a standard
+  role without logic applies everywhere, an unrecognized custom role is ignored, and a hint with no recognized role
+  imposes no restriction. Roles in one hint are ORed; node and ancestor hints, the primitive hint and
+  `KHR_node_visibility` are ANDed. `VisibilityRoleContext.NoLogic` is the default and `FirstPersonRolePolicy`
+  implements the recommended first/third-person logic. The hints are never exported as required; a required
+  listing on import only warns.
 
 ## Current expression mapping
 
@@ -69,10 +89,10 @@ to earlier writers. The final mix with ordinary animations and other systems is 
 
 `NodeVisibilityHintSet.IsHintVisible` evaluates the queried node and every ancestor within the current instance and
 ANDs their predicates independently for each view. A child's `always` cannot restore a false ancestor. A node below
-`first_person` and `third_person` requires both tags. Unknown roles fail closed unless the host explicitly supports
-them or selects its unsupported-role policy. Custom-role resolver signatures remain unchanged and run for each hint.
+`first_person` and `third_person` hints is drawn only where both roles apply. Unrecognized custom roles are ignored
+(updated for KhronosGroup/glTF#2512 @ 7ab5368a; see above).
 
-`ResolveRole` remains nearest authored metadata for presentation. It cannot represent the composite Boolean and
+`ResolveRoles` remains nearest authored metadata for presentation. It cannot represent the composite Boolean and
 must not drive rendering. Existing node/primitive view-controller signatures now consume cumulative visibility;
 primitive predicates further restrict that node result. Authored tags, exports, GameObject activation, transforms,
 ordinary animation and cameras are preserved. Hint omission of direct color/depth content is scoped per view.
