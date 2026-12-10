@@ -62,14 +62,17 @@ ordinary content, because additional characters are out of scope for one asset.
 
 ## Suppressions
 
-`KHR_character_expression_suppression` objects carry `target`, `type`, `amount` and `threshold`. Import keeps the
+`KHR_character_expression_suppression` objects carry `target`, an optional `name`, `type`, `amount` and
+`threshold`. Import keeps the
 authored `amount` and `threshold` as JSON doubles together with whether each was present
 (`SuppressionEntry.HasAmount` / `HasThreshold`); an omitted value reads as `1` or `0`. Export writes back what was
 authored: `amount` when its flag is set or it differs from `1`, and `threshold` when its flag is set or it differs from
 `0`. A value omitted on import keeps its default and stays omitted, while a non-default value whose flag is clear
 (pre-rename serialized masks, inspector or code edits) is still written, because the runtime applies it. A threshold is
 never written on a `blend` or omitted type. A custom type keeps its token and its uninterpreted `amount` and
-`threshold`. A legacy suppression `name` is an unknown member: preserved, never compared with the target.
+`threshold`. The optional `name` (`SuppressionEntry.Name` / `HasName`) names the suppression itself: it is kept and
+written back when authored, never compared with the target expression's name, and never used to resolve the target,
+which is always `target`.
 
 ## Expression import and validation
 
@@ -122,10 +125,14 @@ never writes scene objects; applying the results and mixing them with other writ
 
 1. **Driver snapshot.** `BuildSnapshot(finalNativeDrivers)` takes the host's final native drivers by expression index,
    after any input mapping and arbitration. Each supplied driver must be finite and is clamped to `[0, 1]`; an absent
-   driver is `0`. That vector `u` is turned into the effective vector `v` by every entry's suppressions: a `blend`
-   factor is `1 - amount * u[source]`, a `block` factor is `1 - amount` when `u[source] > threshold` and `1`
-   otherwise, and a custom type has factor `1`. Every factor reads `u`, so cycles and self-suppression are well
-   defined. `ExpressionDriverSnapshot.U` and `V` expose both vectors.
+   driver is `0`. That vector `u` is turned into the effective vector `v` by every entry's suppressions. Each
+   suppression contributes an attenuation (`ExpressionDriverPipeline.Attenuation`): `amount * u[source]` for
+   `blend`, `amount` when `u[source] > threshold` and `0` otherwise for `block`, and `0` for a custom type, whose
+   companion this package does not support. The attenuations of all suppressions that share a target are summed
+   (exactly, in binary64), the sum is clamped to `[0, 1]`, and `v[t] = u[t] * (1 - clamp(sum, 0, 1))`. Overlapping
+   blends of `0.4` and `0.5` therefore give `v = 0.1 * u`, not the `0.3 * u` of the former product rule. Every
+   attenuation reads `u`, so cycles and self-suppression are well defined and the result does not depend on order.
+   `ExpressionDriverSnapshot.U` and `V` expose both vectors.
 2. **Sampling and composition.** `Compose(snapshot)` evaluates every entry with `v[i]` at `t = v[i] * T` and composes
    all responses in one step (`ExpressionComposer`). Each response record carries its sample `s` and the same channel
    sampled at time zero, `n` (`ExpressionResponseRecord.NeutralValue`). An additive component is `b + sum(s - n)`,
@@ -133,12 +140,30 @@ never writes scene objects; applying the results and mixing them with other writ
    not depend on entry order. `n` is never replaced by `b`, and the result is never clamped or wrapped. Node
    translation, texture offset and texture rotation are additive; rotation angles add as raw scalars, so whole turns
    survive. Morph weights fold whole-array and element records into one complete vector per node, whose untouched
-   elements keep their authored value (`ExpressionAggregateRecord.Contributed` marks the touched ones). Node rotation
-   and scale, texture scale, quaternions, Boolean and integer properties use this host's override policy: choose
-   the absolute sample from the highest active expression-array index. Normalize quaternion results, preserve their
-   chosen sign, and validate finite/discrete values. The driver selects sample time and is not applied again as a
-   blend weight. An inactive entry emits no record and cannot override an active entry. Exact binary64 addition is
-   a package guarantee; the current specification does not mandate that precision policy.
+   elements keep their authored value (`ExpressionAggregateRecord.Contributed` marks the touched ones). The
+   remaining types use host composition, and this package makes these choices (KhronosGroup/glTF#2512 @ `7ab5368a`):
+   - **Node scale and texture scale** use the same additive formula `b + sum(s - n)` per component, as
+     `KHR_character_expression_joint` and `KHR_character_expression_texture_transform` recommend. Two scale responses
+     from `1` to `2` and from `1` to `3` give `4`, not `3` (highest index) or `6` (multiplication). Scale results are not
+     clamped.
+   - **Rotations** (node `rotation` and any quaternion property) compose approximately additively, as
+     `KHR_character_expression_joint` recommends without prescribing an algorithm. This package's method: each record
+     contributes its change from its own time-zero sample as a rotation vector `r = log(n^-1 * s)` on the shorter arc
+     (the relative quaternion is flipped to `w >= 0`); the vectors are summed exactly in binary64; and the result is
+     `normalize(b * exp(sum(r)))`, with local (right) quaternion products in glTF `[x, y, z, w]` order. The result
+     does not depend on entry order, changes about a shared axis add exactly (10 + 10 degrees is 20 degrees), one
+     record whose neutral sample equals `b` reproduces its sample, and 10 degrees right plus 10 degrees up gives one
+     14.1-degree rotation about the diagonal, which turns the forward axis about 10 degrees right and 10 degrees up.
+     A change near 180 degrees is ill-conditioned: there `w` of the relative quaternion is about 0, so rounding can
+     flip its sign and with it the direction of `r` (`+pi` or `-pi` about the axis). Such a record alone gives the same
+     rotation either way, but combined with a rotation about another axis the result can jump. The specification's
+     recommendation covers only small rotations, so this is outside it; keep each response's change from its
+     time-zero sample well below 180 degrees. Other runtimes may choose another method.
+   - **Boolean and integer** properties choose the absolute sample from the highest active expression-array index and
+     validate their discrete values. An inactive entry emits no record and cannot override an active entry.
+
+   The driver selects sample time and is not applied again as a blend weight. Exact binary64 addition is a package
+   guarantee; the current specification does not mandate that precision policy.
 3. **Failures.** A sample that is not finite, a rotation sample of zero length (such as a CUBICSPLINE midpoint) or an
    aggregate that is not finite fails only its property: the property gets no record, the failure is logged as an error
    and listed in `ExpressionResponse.Failures` and `ExpressionComposition.Failures`, and the other properties still

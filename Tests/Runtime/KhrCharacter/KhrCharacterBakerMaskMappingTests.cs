@@ -132,25 +132,78 @@ namespace UnityGLTF.KhrCharacter.Tests
         }
 
         [Test]
-        public void BuildSuppressionEntries_LegacyNameIsIgnoredWithoutWarning()
+        public void BuildSuppressionEntries_NameIsKeptButNeverResolved()
         {
             var suppression = KHR_character_expression_suppression.FromJson(new JObject
             {
                 { "suppressions", new JArray
                     {
                         new JObject { { "target", 1 }, { "name", "not-the-target-name" }, { "type", "blend" } },
+                        new JObject { { "target", 1 }, { "type", "blend" } },
                     }
                 },
             });
 
             var entries = KhrCharacterBaker.BuildSuppressionEntries(suppression, sourceIndex: 0, WireToTrackIndex);
 
-            Assert.AreEqual(1, entries.Length);
-            Assert.AreEqual(1, entries[0].TargetIndex);
-            Assert.AreEqual("not-the-target-name",
-                JObject.Parse(entries[0].RawAdditionalPropertiesJson)["name"].Value<string>(),
-                "a legacy name is an unknown member: preserved verbatim, never compared");
+            Assert.AreEqual(2, entries.Length);
+            Assert.AreEqual(1, entries[0].TargetIndex, "the target index resolves the suppression, not the name");
+            Assert.AreEqual("not-the-target-name", entries[0].Name);
+            Assert.IsTrue(entries[0].HasName);
+            Assert.IsNull(entries[0].RawAdditionalPropertiesJson, "name is a defined member, not an unknown one");
+            Assert.IsNull(entries[1].Name, "name is optional");
+            Assert.IsFalse(entries[1].HasName);
             LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void SuppressionSchema_NonStringNameIsDroppedWithAWarningAndNeverWritten()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex("'name' that is not a string"));
+            var suppression = KHR_character_expression_suppression.FromJson(new JObject
+            {
+                { "suppressions", new JArray
+                    {
+                        new JObject { { "target", 1 }, { "name", 7 }, { "ACME_note", 1 } },
+                    }
+                },
+            });
+
+            var read = suppression.Suppressions[0];
+            Assert.IsNull(read.Name);
+            Assert.IsNull(read.AdditionalProperties["name"], "the invalid name is not kept as an unknown member");
+            Assert.AreEqual(1, read.AdditionalProperties["ACME_note"].Value<int>());
+
+            // Entries baked by an earlier version may hold the invalid name in their stored additional properties.
+            read.AdditionalProperties["name"] = 7;
+            var wire = (JObject)((JArray)((JObject)suppression.Serialize().Value)["suppressions"])[0];
+            Assert.IsNull(wire["name"], "a stored non-string name is never written");
+            Assert.AreEqual(1, wire["ACME_note"].Value<int>());
+        }
+
+        [Test]
+        public void SuppressionSchema_WritesAStoredStringNameAndDropsAStoredNonStringName()
+        {
+            // Entries baked before name was a defined member hold it among their additional properties, with no Name.
+            var suppression = new KHR_character_expression_suppression();
+            suppression.Suppressions.Add(new KHR_character_expression_suppression.Suppression
+            {
+                Target = 0, AdditionalProperties = new JObject { { "name", "x" } },
+            });
+            suppression.Suppressions.Add(new KHR_character_expression_suppression.Suppression
+            {
+                Target = 0, AdditionalProperties = new JObject { { "name", 7 }, { "ACME_note", 1 } },
+            });
+            suppression.Suppressions.Add(new KHR_character_expression_suppression.Suppression
+            {
+                Target = 0, Name = "authored", AdditionalProperties = new JObject { { "name", "stale" } },
+            });
+
+            var wire = (JArray)((JObject)suppression.Serialize().Value)["suppressions"];
+            Assert.AreEqual("x", wire[0]["name"].Value<string>(), "a stored string name is still written");
+            Assert.IsNull(wire[1]["name"], "a stored non-string name is never written");
+            Assert.AreEqual(1, wire[1]["ACME_note"].Value<int>());
+            Assert.AreEqual("authored", wire[2]["name"].Value<string>(), "Name wins over a stored name");
         }
 
         [Test]

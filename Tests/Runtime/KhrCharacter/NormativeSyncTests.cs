@@ -186,7 +186,7 @@ namespace UnityGLTF.KhrCharacter.Tests
         }
 
         [Test]
-        public void SharedQuaternionOverrideRetainsEveryAdditiveTranslationAndNeutral()
+        public void SharedQuaternionComposesApproximatelyAdditivelyAndRetainsEveryAdditiveTranslation()
         {
             var move = new ExpressionResponseTarget(ExpressionPropertyIdentity.ForProperty("/nodes/0/translation"),
                 3, ExpressionResponseValueKind.Components, true, ExpressionPropertyKind.NodeTranslation, new[] { 0d, 10d, 0d }, 0);
@@ -205,10 +205,16 @@ namespace UnityGLTF.KhrCharacter.Tests
             });
             Assert.IsTrue(composition.TryGetRecord("/nodes/0/translation", out var translation));
             Assert.That(translation.Value, Is.EqualTo(new[] { 0d, 14d, 0d }));
-            Assert.IsTrue(composition.TryGetRecord("/nodes/0/rotation", out var selected));
-            Assert.That(selected.Value[0], Is.EqualTo(0));
+            Assert.IsTrue(composition.TryGetRecord("/nodes/0/rotation", out var composed));
+            // 90 degrees about X plus 90 degrees about Y: neither sample wins; the rotation vectors add to one
+            // rotation of 90 * sqrt(2) degrees about the diagonal (1, 1, 0) axis.
+            double angle = Math.PI / Math.Sqrt(2d);
+            Assert.That(composed.Value[0], Is.EqualTo(Math.Sin(angle / 2d) / Math.Sqrt(2d)).Within(1e-6));
+            Assert.That(composed.Value[1], Is.EqualTo(composed.Value[0]).Within(1e-6));
+            Assert.That(composed.Value[2], Is.EqualTo(0d).Within(1e-6));
+            Assert.That(composed.Value[3], Is.EqualTo(Math.Cos(angle / 2d)).Within(1e-6));
             double norm = 0;
-            foreach (var value in selected.Value) norm += value * value;
+            foreach (var value in composed.Value) norm += value * value;
             Assert.That(norm, Is.EqualTo(1d).Within(1e-12));
             Assert.That(composition.Responses[0].Records.Count, Is.EqualTo(2));
             Assert.That(composition.Responses[1].Records.Count, Is.EqualTo(2));
@@ -227,28 +233,44 @@ namespace UnityGLTF.KhrCharacter.Tests
             Assert.That(composition.Records[0].Value, Is.EqualTo(new[] { (double)last }));
         }
 
+        // The visibility cases table of KHR_node_visibility_hint (KhronosGroup/glTF#2512 @ 7ab5368a). "nologic" is an
+        // application with no role logic; otherwise the listed roles apply and the application has logic for both
+        // standard roles.
+        [TestCase("", "third_person", "nologic", true)]
+        [TestCase("", "first_person", "nologic", true)]
+        [TestCase("", "first_person", "third_person", false)]
         [TestCase("third_person", "always", "first_person", false)]
         [TestCase("third_person", "always", "third_person", true)]
         [TestCase("third_person", "first_person", "first_person", false)]
-        [TestCase("third_person", "first_person", "third_person", false)]
         [TestCase("third_person", "first_person", "first_person,third_person", true)]
-        [TestCase("ACME_unknown", "always", "third_person", false)]
-        public void AncestorPredicatesConjoinPerView(string parentRole, string childRole, string tags, bool expected)
+        [TestCase("", "first_person,ACME_mirror_only", "third_person", false)]
+        [TestCase("", "ACME_mirror_only", "third_person", true)]
+        [TestCase("", "ACME_mirror_only", "first_person", true)]
+        [TestCase("ACME_unknown", "always", "third_person", true)]
+        public void AncestorPredicatesConjoinPerView(string parentRoles, string childRoles, string applied, bool expected)
         {
             var root = Object("root");
             var parent = Object("parent"); parent.transform.SetParent(root.transform, false);
             var child = Object("child"); child.transform.SetParent(parent.transform, false);
             var hints = root.AddComponent<NodeVisibilityHintSet>();
-            hints.Bind(new[]
+            var entries = new List<NodeVisibilityHintSet.NodeVisibilityEntry>
             {
-                new NodeVisibilityHintSet.NodeVisibilityEntry { Node = parent.transform, Role = parentRole },
-                new NodeVisibilityHintSet.NodeVisibilityEntry { Node = child.transform, Role = childRole },
-            });
-            Assert.That(hints.IsHintVisible(child.transform, tags.Split(',')), Is.EqualTo(expected));
-            Assert.AreEqual(childRole, hints.ResolveRole(child.transform), "metadata retains the authored nearest role");
+                new NodeVisibilityHintSet.NodeVisibilityEntry { Node = child.transform, Roles = childRoles.Split(',') },
+            };
+            if (parentRoles.Length > 0)
+                entries.Add(new NodeVisibilityHintSet.NodeVisibilityEntry
+                    { Node = parent.transform, Roles = parentRoles.Split(',') });
+            hints.Bind(entries);
+            var roles = applied == "nologic"
+                ? VisibilityRoleContext.NoLogic
+                : new VisibilityRoleContext(applied.Split(','), new[] { "first_person", "third_person" });
+
+            Assert.That(hints.IsHintVisible(child.transform, roles), Is.EqualTo(expected));
+            CollectionAssert.AreEqual(childRoles.Split(','), hints.ResolveRoles(child.transform),
+                "metadata retains the authored nearest roles");
             Assert.IsTrue(child.activeInHierarchy);
-            Assert.IsFalse(VisibilityHintEvaluator.ShouldRenderPrimitiveInstance(false, "always", tags.Split(','), true));
-            Assert.IsFalse(VisibilityHintEvaluator.ShouldRenderPrimitiveInstance(true, "always", tags.Split(','), false));
+            Assert.IsFalse(VisibilityHintEvaluator.ShouldRenderPrimitiveInstance(false, new[] { "always" }, roles, true));
+            Assert.IsFalse(VisibilityHintEvaluator.ShouldRenderPrimitiveInstance(true, new[] { "always" }, roles, false));
         }
 
         [Test]
