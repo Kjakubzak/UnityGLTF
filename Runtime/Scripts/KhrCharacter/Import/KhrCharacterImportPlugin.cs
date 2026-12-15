@@ -48,9 +48,9 @@ namespace UnityGLTF.KhrCharacter
     }
 
     /// <summary>
-    /// Per-import instance: detects the <c>KHR_character</c> designation in <c>extensionsUsed</c>, builds a node-index ->
-    /// GameObject map, bakes expression tracks, and attaches the <see cref="KhrCharacter"/> hub and its
-    /// controllers.
+    /// Per-import instance: detects the <c>KHR_character</c> designation in <c>extensionsUsed</c>, builds a
+    /// node-index -> GameObject map, bakes expression tracks, and attaches the <see cref="KhrCharacter"/> hub and
+    /// its controllers.
     /// </summary>
     public class KhrCharacterImportContext : GLTFImportPluginContext
     {
@@ -129,8 +129,8 @@ namespace UnityGLTF.KhrCharacter
 
         public override void OnAfterImportRoot(GLTFRoot gltfRoot)
         {
-            // Detect by name from the root extensions. This works whether the extension deserialized to a
-            // typed object or to a raw DefaultExtension.
+            // Character extensions are detected by name from the root extensions, whether they deserialized to
+            // a typed object or to a raw DefaultExtension; the designation also comes from extensionsUsed.
             _presentExtensions.Clear();
             _nodeIndexToGo.Clear();
             _cameraIndexToProjection.Clear();
@@ -142,7 +142,9 @@ namespace UnityGLTF.KhrCharacter
             _requiredExtensions = gltfRoot?.ExtensionsRequired != null
                 ? new HashSet<string>(gltfRoot.ExtensionsRequired)
                 : new HashSet<string>();
-            _extensionsUsed = gltfRoot?.ExtensionsUsed != null ? new List<string>(gltfRoot.ExtensionsUsed) : null;
+            _extensionsUsed = gltfRoot?.ExtensionsUsed != null
+                ? new List<string>(gltfRoot.ExtensionsUsed)
+                : null;
             _lookAtRequired = _requiredExtensions.Contains(KhrCharacterExtensionNames.NodeLookatTarget);
             if (gltfRoot?.Extensions != null)
             {
@@ -154,8 +156,9 @@ namespace UnityGLTF.KhrCharacter
             }
             // The extensionsUsed listing is the designation. A legacy root object without the listing is still
             // accepted, and its members carry no meaning.
-            _isCharacter = (_extensionsUsed != null && _extensionsUsed.Contains(KhrCharacterExtensionNames.Character))
-                           || _presentExtensions.Contains(KhrCharacterExtensionNames.Character);
+            _isCharacter =
+                (_extensionsUsed != null && _extensionsUsed.Contains(KhrCharacterExtensionNames.Character))
+                || _presentExtensions.Contains(KhrCharacterExtensionNames.Character);
         }
 
         public override void OnAfterImportNode(Node node, int nodeIndex, GameObject nodeObject)
@@ -740,8 +743,8 @@ namespace UnityGLTF.KhrCharacter
             bool Present(string name) => presentExtensions != null && presentExtensions.Contains(name);
             bool Declared(string name) => declared.Contains(name) || Present(name);
 
-            // The character designation comes from extensionsUsed or a legacy root object; the other root and node
-            // extensions come from the presence scan.
+            // The character designation comes from extensionsUsed or a legacy root object; the other root and
+            // node extensions come from the presence scan.
             AddIf(Declared(KhrCharacterExtensionNames.Character), CharacterCapability.Character);
             AddIf(Present(KhrCharacterExtensionNames.Expression), CharacterCapability.Expression);
             AddIf(Present(KhrCharacterExtensionNames.NodeCameraHint), CharacterCapability.CameraHint);

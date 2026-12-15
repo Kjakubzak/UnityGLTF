@@ -1499,7 +1499,6 @@ namespace UnityGLTF.KhrCharacter.Tests
             };
             glb.Json["extensions"] = new JObject
             {
-                { "KHR_character", new JObject() },
                 { "KHR_character_expression", new JObject { { "expressions", new JArray(entry) } } },
             };
 

@@ -497,11 +497,7 @@ namespace UnityGLTF.KhrCharacter.Tests
             glb.Json["nodes"] = new JArray(new JObject { { "name", "panel" }, { "mesh", 0 } });
             var used = new JArray("KHR_character", "KHR_texture_transform");
             glb.Json["extensionsUsed"] = used;
-            if (finalOffset == null)
-            {
-                glb.Json["extensions"] = new JObject { { "KHR_character", new JObject() } };
-                return glb;
-            }
+            if (finalOffset == null) return glb;
 
             used.Add("KHR_character_expression");
             used.Add("KHR_character_expression_texture_transform");
@@ -552,7 +548,6 @@ namespace UnityGLTF.KhrCharacter.Tests
         private static JObject CharacterExtensions(params JObject[] entries)
             => new JObject
             {
-                { "KHR_character", new JObject() },
                 { "KHR_character_expression", new JObject { { "expressions", new JArray(entries) } } },
             };
 

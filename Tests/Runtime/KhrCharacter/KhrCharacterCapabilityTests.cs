@@ -174,7 +174,10 @@ namespace UnityGLTF.KhrCharacter.Tests
         [Test]
         public void ListingOnly_DesignatesTheCharacter()
         {
-            var root = new GLTFRoot { ExtensionsUsed = new List<string> { KhrCharacterExtensionNames.Character } };
+            var root = new GLTFRoot
+            {
+                ExtensionsUsed = new List<string> { KhrCharacterExtensionNames.Character },
+            };
             var sceneRoot = new GameObject("scene");
             try
             {

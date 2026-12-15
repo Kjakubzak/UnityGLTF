@@ -250,7 +250,7 @@ namespace UnityGLTF.KhrCharacter.Tests
         // ── X1: skeleton-only export keeps the KHR_character listing; no (empty) expression extension ──
 
         [Test]
-        public void SkeletonOnlyExport_EmitsRootCharacter_NoExpressionExtension()
+        public void SkeletonOnlyExport_ListsCharacter_NoExpressionExtension()
         {
             // X1: a character with a skeleton but ZERO expressions must still list KHR_character (the import gate)
             // and emit the skeleton mapping, and must NOT emit an (empty) KHR_character_expression extension.
