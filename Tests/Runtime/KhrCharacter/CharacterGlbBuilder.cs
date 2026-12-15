@@ -72,10 +72,21 @@ namespace UnityGLTF.KhrCharacter.Tests
                 });
             glb.Json["extensions"] = new JObject
             {
-                { "KHR_character", new JObject() },
                 { "KHR_character_expression", new JObject { { "expressions", expressions } } },
             };
             return glb;
+        }
+
+        /// <summary>
+        /// Adds a root <c>KHR_character</c> object, which the extension does not define, to exercise lenient import
+        /// of legacy assets.
+        /// </summary>
+        public CharacterGlbBuilder WithLegacyCharacterObject()
+        {
+            var extensions = Json["extensions"] as JObject;
+            if (extensions == null) Json["extensions"] = extensions = new JObject();
+            extensions["KHR_character"] = new JObject();
+            return this;
         }
 
         /// <summary>The JSON object of an expression entry.</summary>

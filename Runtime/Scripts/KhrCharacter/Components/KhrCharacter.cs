@@ -5,8 +5,8 @@ using UnityEngine;
 namespace UnityGLTF.KhrCharacter
 {
     /// <summary>
-    /// Hub attached to the imported scene root when the asset carries the top-level <c>KHR_character</c>
-    /// designation. Its presence means "this asset contains a character"; it identifies no character root or
+    /// Hub attached to the imported scene root when the asset lists <c>KHR_character</c> in <c>extensionsUsed</c>
+    /// (or carries a legacy root object). Its presence means "this asset contains a character"; it identifies no character root or
     /// member nodes. Owns capability discovery and references to the sub-controllers (null when the
     /// corresponding extension is absent). Application code branches on <see cref="Has"/> /
     /// <see cref="Capabilities"/> and registers a readiness callback via <see cref="WhenReady"/>.

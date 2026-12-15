@@ -10,9 +10,9 @@ Runtime, import, and export support for the Khronos Character/Avatar extension s
 
 ## What it does
 
-On import of a glTF whose top-level object carries the `KHR_character` marker, the plugin attaches a small set of
+On import of a glTF that lists `KHR_character` in `extensionsUsed`, the plugin attaches a small set of
 components under a single `KhrCharacter` hub component on the imported scene root. The independent camera-hint and
-look-at-target node extensions also import on ordinary glTF assets without the marker.
+look-at-target node extensions also import on ordinary glTF assets without the designation.
 
 | Component | Responsibility |
 |---|---|
@@ -30,16 +30,18 @@ not satisfy an extension's required-use support contract.
 
 ## Character designation
 
-`KHR_character` is a marker: `{}`. It designates the asset as containing at most one character and names no root,
-member, or owned nodes, so the hub never resolves or stores a node for it. Unknown members, including a legacy
-`rootNode`, are kept verbatim and carry no meaning; any such asset still opens the character gate. The marker is
-valid only on the top-level glTF object: a node-level `KHR_character` logs a placement warning and adds no
-capability. With the import plugin enabled, `KHR_character` in `extensionsRequired` is supported, because the hub
-exposes the designation to host logic; without the plugin it is rejected.
+Listing `KHR_character` in `extensionsUsed` designates the asset as containing at most one character. The
+designation names no root, member, or owned nodes, so the hub never resolves or stores a node for it. The extension
+defines no extension object (spec: Kjakubzak/glTF `kjakubzak/avatar_ext`, listing-only change). Import stays
+lenient toward legacy assets: a root `KHR_character` object, with or without the listing, still opens the character
+gate and loads silently as an unknown extension whose members carry no meaning. A node-level `KHR_character` logs a
+placement warning and adds no capability. With the import plugin enabled, `KHR_character` in `extensionsRequired` is
+supported, because the hub exposes the designation to host logic; without the plugin it is rejected.
 
-The exporter always writes `"KHR_character": {}` and lists it in `extensionsUsed`. When an export set contains
-several character roots, the first one supplies the exported character components; the others are exported as
-ordinary content, because additional characters are out of scope for one asset.
+The exporter lists `KHR_character` in `extensionsUsed` (never `extensionsRequired`) and writes no `KHR_character`
+object; a designation-only export has no root `extensions` member. When an export set contains several character
+roots, the first one supplies the exported character components; the others are exported as ordinary content,
+because additional characters are out of scope for one asset.
 
 ## Names and identifiers
 
@@ -221,7 +223,7 @@ exporting character assets:
 
 When enabled, the plugin writes the following extensions from a Unity character with a `KhrCharacter` hub:
 
-- **`KHR_character`**: Always the empty marker `{}`.
+- **`KHR_character`**: Listed in `extensionsUsed` only; no extension object is written.
 - **`KHR_character_expression`** (+ entry extensions): Expression entries (`name`, `animation`) and their listings.
   - `KHR_character_expression_morphtarget`: Morph target (blendshape) channels.
   - `KHR_character_expression_joint`: Joint (TRS) channels.
@@ -285,7 +287,7 @@ loading in a third-party viewer; they are documented so consumers know what is a
   the referenced camera definition is also instantiated by an ordinary exported core-camera node. A projection
   definition with no instantiated Unity `Camera` cannot currently be force-exported because
   `GLTFSceneExporter.ExportCamera` is private, so that optional reference is omitted.
-- **One character per asset.** `KHR_character` is an asset-level marker; it does not assert scene membership, skin
+- **One character per asset.** `KHR_character` is an asset-level designation; it does not assert scene membership, skin
   ownership, skeleton membership, or descendant coverage. If an export set contains multiple character components,
   the exporter deterministically exports the first one's character data and the others as ordinary glTF content.
 - **Reference-pose labels are exact.** Import keeps every `poseType` verbatim, so a legacy `TPose` stays a custom

@@ -119,7 +119,7 @@ namespace UnityGLTF.KhrCharacter.Tests
             {
                 Extensions = new Dictionary<string, IExtension>
                 {
-                    { KhrCharacterExtensionNames.Character, new KHR_character() },
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
                 },
             };
             var context = new KhrCharacterImportContext(null);
@@ -150,6 +150,25 @@ namespace UnityGLTF.KhrCharacter.Tests
             context.OnAfterImportRoot(root);
             context.OnAfterImportScene(null, 0, sceneRoot);
             return sceneRoot.GetComponent<KhrCharacter>();
+        }
+
+        [UnityTest]
+        public IEnumerator LegacyObjectGlb_ImportsAsADesignatedCharacter()
+        {
+            var glb = CharacterGlbBuilder.TranslationCharacter("aa").WithLegacyCharacterObject();
+            GameObject scene = null;
+            yield return glb.Import(plugin => plugin.CreateExpressionController = false, loaded => scene = loaded);
+            try
+            {
+                var hub = scene.GetComponent<KhrCharacter>();
+                Assert.IsNotNull(hub);
+                Assert.IsTrue(hub.Has(CharacterCapability.Character));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                Object.DestroyImmediate(scene);
+            }
         }
 
         [Test]
@@ -240,7 +259,7 @@ namespace UnityGLTF.KhrCharacter.Tests
                 Name = "misplaced",
                 Extensions = new Dictionary<string, IExtension>
                 {
-                    { KhrCharacterExtensionNames.Character, new KHR_character() },
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
                 },
             };
             var root = new GLTFRoot { Nodes = new List<Node> { node } };
@@ -269,10 +288,8 @@ namespace UnityGLTF.KhrCharacter.Tests
         [Test]
         public void RequiredCharacter_IsRejectedWithoutThePluginAndAcceptedWithIt()
         {
-            var factory = new KHR_character_Factory();
-            Assert.IsTrue(factory.RequiresRuntimeSupportForRequiredUse,
-                "schema recognition alone does not expose the designation to host logic");
-            GLTFProperty.TryRegisterExtension(factory);
+            Assert.IsNull(GLTFProperty.TryGetExtension(KhrCharacterExtensionNames.Character),
+                "KHR_character defines no extension object, so no schema factory can accept required use");
             var root = new GLTFRoot
             {
                 ExtensionsRequired = new List<string> { KhrCharacterExtensionNames.Character },
