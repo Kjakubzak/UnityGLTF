@@ -140,6 +140,98 @@ namespace UnityGLTF.KhrCharacter.Tests
             }
         }
 
+        private static IExtension LegacyCharacterObject() =>
+            new DefaultExtensionFactory().Deserialize(
+                null, new JProperty(KhrCharacterExtensionNames.Character, new JObject()));
+
+        private static KhrCharacter ImportDesignation(GLTFRoot root, GameObject sceneRoot)
+        {
+            var context = new KhrCharacterImportContext(null);
+            context.OnAfterImportRoot(root);
+            context.OnAfterImportScene(null, 0, sceneRoot);
+            return sceneRoot.GetComponent<KhrCharacter>();
+        }
+
+        [Test]
+        public void ListingOnly_DesignatesTheCharacter()
+        {
+            var root = new GLTFRoot { ExtensionsUsed = new List<string> { KhrCharacterExtensionNames.Character } };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                var character = ImportDesignation(root, sceneRoot);
+                Assert.IsNotNull(character, "the extensionsUsed listing attaches the hub");
+                Assert.IsTrue(character.Has(CharacterCapability.Character));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
+        [Test]
+        public void LegacyObjectWithoutListing_IsStillDetected()
+        {
+            var root = new GLTFRoot
+            {
+                Extensions = new Dictionary<string, IExtension>
+                {
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
+                },
+            };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                var character = ImportDesignation(root, sceneRoot);
+                Assert.IsNotNull(character, "import stays lenient toward a legacy root object");
+                Assert.IsTrue(character.Has(CharacterCapability.Character));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
+        [Test]
+        public void NeitherListingNorObject_AttachesNoHub()
+        {
+            var root = new GLTFRoot { ExtensionsUsed = new List<string> { "KHR_texture_transform" } };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                Assert.IsNull(ImportDesignation(root, sceneRoot));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
+        [Test]
+        public void ListingWithLegacyObject_DesignatesWithoutLogging()
+        {
+            var root = new GLTFRoot
+            {
+                ExtensionsUsed = new List<string> { KhrCharacterExtensionNames.Character },
+                Extensions = new Dictionary<string, IExtension>
+                {
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
+                },
+            };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                var character = ImportDesignation(root, sceneRoot);
+                Assert.IsNotNull(character);
+                Assert.IsTrue(character.Has(CharacterCapability.Character));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
         [Test]
         public void NodeLevelCharacter_WarnsAndAddsNoCapability()
         {
