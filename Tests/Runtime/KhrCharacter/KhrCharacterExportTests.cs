@@ -2499,13 +2499,10 @@ namespace UnityGLTF.KhrCharacter.Tests
             Assert.IsFalse(gltf.Nodes.Exists(n => n.Name == "ctrlB"),
                 "nodes from the unrelated character (rootB) must not be present in rootA's export");
 
-            // The designation is the marker object only: it names no node.
-            Assert.IsTrue(gltf.Extensions.ContainsKey(KHR_character.EXTENSION_NAME), "root KHR_character should be present");
-            var rootExt = gltf.Extensions[KHR_character.EXTENSION_NAME] as KHR_character;
-            Assert.IsNotNull(rootExt);
-            Assert.AreEqual("{}", rootExt.Serialize().Value.ToString(Newtonsoft.Json.Formatting.None),
-                "KHR_character serializes as an empty marker object");
-            CollectionAssert.Contains(gltf.ExtensionsUsed, KHR_character.EXTENSION_NAME);
+            // The designation is the extensionsUsed listing only: it names no node and has no object.
+            Assert.IsFalse(gltf.Extensions.ContainsKey(KhrCharacterExtensionNames.Character),
+                "KHR_character defines no extension object");
+            CollectionAssert.Contains(gltf.ExtensionsUsed, KhrCharacterExtensionNames.Character);
         }
 
         [Test]
@@ -2764,6 +2761,28 @@ namespace UnityGLTF.KhrCharacter.Tests
                && gltf.Nodes[nodeIndex].Extensions.TryGetValue(name, out var ext) ? ext as T : null;
 
         [Test]
+        public void DesignationOnlyExport_ListsCharacterWithoutAnExtensionsMember()
+        {
+            var root = new GameObject("char");
+            _created.Add(root);
+            root.AddComponent<KhrCharacter>();
+
+            var settings = GLTFSettings.GetDefaultSettings();
+            foreach (var plugin in settings.ExportPlugins)
+                if (plugin is KhrCharacterExportPlugin || plugin is AnimationPointerExport)
+                    plugin.Enabled = true;
+            var glb = new GLTFSceneExporter(new[] { root.transform }, new ExportContext(settings))
+                .SaveGLBToByteArray("scene");
+            // GLB: 12-byte header, then the JSON chunk's length and type before its payload.
+            var jsonLength = System.BitConverter.ToInt32(glb, 12);
+            var json = JObject.Parse(System.Text.Encoding.UTF8.GetString(glb, 20, jsonLength));
+
+            CollectionAssert.Contains(json["extensionsUsed"].ToObject<List<string>>(), KhrCharacterExtensionNames.Character);
+            Assert.IsNull(json["extensions"], "a designation-only export writes no extensions member");
+            Assert.IsNull(json["extensionsRequired"]);
+        }
+
+        [Test]
         public void CameraHintExport_EmitsNodeExtension()
         {
             // A CameraHintSet hint exports as a KHR_node_camera_hint on the hint's node, carrying role/label and a
@@ -2856,9 +2875,10 @@ namespace UnityGLTF.KhrCharacter.Tests
                 gltf, FindNodeIndex(gltf, "cameraHint"), KHR_node_camera_hint.EXTENSION_NAME));
             Assert.IsNotNull(NodeExtension<KHR_node_lookat_target>(
                 gltf, FindNodeIndex(gltf, "marker"), KHR_node_lookat_target.EXTENSION_NAME));
-            Assert.IsTrue(gltf.Extensions == null || !gltf.Extensions.ContainsKey(KHR_character.EXTENSION_NAME),
-                "standalone annotations must not synthesize a KHR_character root designation");
-            Assert.IsTrue(gltf.ExtensionsUsed == null || !gltf.ExtensionsUsed.Contains(KHR_character.EXTENSION_NAME));
+            Assert.IsTrue(gltf.Extensions == null || !gltf.Extensions.ContainsKey(KhrCharacterExtensionNames.Character),
+                "standalone annotations must not synthesize a KHR_character object");
+            Assert.IsTrue(gltf.ExtensionsUsed == null || !gltf.ExtensionsUsed.Contains(KhrCharacterExtensionNames.Character),
+                "standalone annotations must not synthesize a KHR_character designation");
         }
 
         [Test]
@@ -3214,12 +3234,10 @@ namespace UnityGLTF.KhrCharacter.Tests
 
             var gltf = ExportRootsToGltfRoot(rootA, rootB);
 
-            // Exactly one KHR_character marker; it names no node.
-            Assert.IsTrue(gltf.Extensions != null && gltf.Extensions.ContainsKey(KHR_character.EXTENSION_NAME),
-                "a single root KHR_character should be present");
-            var rootExt = gltf.Extensions[KHR_character.EXTENSION_NAME] as KHR_character;
-            Assert.IsNotNull(rootExt);
-            Assert.AreEqual("{}", rootExt.Serialize().Value.ToString(Newtonsoft.Json.Formatting.None));
+            // Exactly one KHR_character listing and no object; it names no node.
+            Assert.AreEqual(1, gltf.ExtensionsUsed.FindAll(e => e == KhrCharacterExtensionNames.Character).Count,
+                "a single KHR_character listing should be present");
+            Assert.IsFalse(gltf.Extensions.ContainsKey(KhrCharacterExtensionNames.Character));
             Assert.IsTrue(gltf.Nodes.Exists(n => n.Name == "ctrlB"),
                 "the other character root is still exported as ordinary content");
 
@@ -3259,16 +3277,16 @@ namespace UnityGLTF.KhrCharacter.Tests
             Assert.IsNotNull(extA);
             Assert.IsNotNull(extA.Expressions.Find(e => e.Name == "A_only"));
             Assert.IsNull(extA.Expressions.Find(e => e.Name == "B_only"));
-            var rootExtA = gltfA.Extensions[KHR_character.EXTENSION_NAME] as KHR_character;
-            Assert.AreEqual("{}", rootExtA.Serialize().Value.ToString(Newtonsoft.Json.Formatting.None));
+            CollectionAssert.Contains(gltfA.ExtensionsUsed, KhrCharacterExtensionNames.Character);
+            Assert.IsFalse(gltfA.Extensions.ContainsKey(KhrCharacterExtensionNames.Character));
 
             var gltfB = ExportToGltfRoot(rootB);
             var extB = gltfB.Extensions[KHR_character_expression.EXTENSION_NAME] as KHR_character_expression;
             Assert.IsNotNull(extB);
             Assert.IsNotNull(extB.Expressions.Find(e => e.Name == "B_only"));
             Assert.IsNull(extB.Expressions.Find(e => e.Name == "A_only"));
-            var rootExtB = gltfB.Extensions[KHR_character.EXTENSION_NAME] as KHR_character;
-            Assert.AreEqual("{}", rootExtB.Serialize().Value.ToString(Newtonsoft.Json.Formatting.None));
+            CollectionAssert.Contains(gltfB.ExtensionsUsed, KhrCharacterExtensionNames.Character);
+            Assert.IsFalse(gltfB.Extensions.ContainsKey(KhrCharacterExtensionNames.Character));
         }
     }
 }

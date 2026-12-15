@@ -627,32 +627,21 @@ namespace UnityGLTF.KhrCharacter.Tests
         }
 
         [Test]
-        public void CharacterSchema_EmptyObjectRoundTripsAsEmpty()
+        public void LegacyCharacterObject_IsKeptVerbatimAsAnUnknownExtension()
         {
-            Assert.AreEqual("{}", new GLTF.Schema.KHR_character().Serialize().Value.ToString(Newtonsoft.Json.Formatting.None));
-
-            var parsed = new GLTF.Schema.KHR_character_Factory().Deserialize(
+            Assert.IsNull(GLTF.Schema.GLTFProperty.TryGetExtension(KhrCharacterExtensionNames.Character),
+                "KHR_character defines no extension object, so it has no schema factory");
+            var parsed = new GLTF.Schema.DefaultExtensionFactory().Deserialize(
                 new GLTF.Schema.GLTFRoot(),
-                new JProperty(GLTF.Schema.KHR_character.EXTENSION_NAME, new JObject())) as GLTF.Schema.KHR_character;
-
-            Assert.IsNull(parsed.AdditionalProperties);
-            Assert.AreEqual("{}", parsed.Serialize().Value.ToString(Newtonsoft.Json.Formatting.None));
-        }
-
-        [Test]
-        public void CharacterSchema_LegacyRootNodeIsKeptAsUnknownMember()
-        {
-            var parsed = new GLTF.Schema.KHR_character_Factory().Deserialize(
-                new GLTF.Schema.GLTFRoot(),
-                new JProperty(GLTF.Schema.KHR_character.EXTENSION_NAME, new JObject
+                new JProperty(KhrCharacterExtensionNames.Character, new JObject
                 {
                     { "rootNode", 99 },
                     { "extras", new JObject { { "author", "test" } } },
-                })) as GLTF.Schema.KHR_character;
-            var clone = parsed.Clone(new GLTF.Schema.GLTFRoot()) as GLTF.Schema.KHR_character;
+                }));
+            var clone = parsed.Clone(new GLTF.Schema.GLTFRoot());
             var serialized = (JObject)clone.Serialize().Value;
 
-            Assert.AreEqual(99, parsed.AdditionalProperties["rootNode"].Value<int>());
+            Assert.IsInstanceOf<GLTF.Schema.DefaultExtension>(parsed);
             Assert.AreEqual(99, serialized["rootNode"].Value<int>(), "an unknown member round-trips verbatim");
             Assert.AreEqual("test", serialized["extras"]["author"].Value<string>());
             LogAssert.NoUnexpectedReceived();

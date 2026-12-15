@@ -67,7 +67,6 @@ namespace UnityGLTF.KhrCharacter.Tests
                 }
               ],
               ""extensions"": {
-                ""KHR_character"": {},
                 ""KHR_character_expression"": {
                   ""expressions"": [
                     {

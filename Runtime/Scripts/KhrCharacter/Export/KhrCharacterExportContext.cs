@@ -125,9 +125,8 @@ namespace UnityGLTF.KhrCharacter
                 ? ValidateExpressionExport(exporter, gltfRoot, expressionSet)
                 : null;
 
-            // Phase 0: Emit root KHR_character extension FIRST (F2 blocker)
-            // Without this, re-import fails completely (import gates on KHR_character presence)
-            EmitRootCharacterExtension(exporter, gltfRoot);
+            // Phase 0: designate the character first; re-import gates on the extensionsUsed listing.
+            DeclareCharacter(exporter);
 
             // Phases 2+3: Export expressions (interleaved: channels then metadata)
             if (hasExpressions)
@@ -231,12 +230,11 @@ namespace UnityGLTF.KhrCharacter
             return selected;
         }
 
-        private void EmitRootCharacterExtension(GLTFSceneExporter exporter, GLTFRoot gltfRoot)
+        private static void DeclareCharacter(GLTFSceneExporter exporter)
         {
-            gltfRoot.AddExtension(KHR_character.EXTENSION_NAME, new KHR_character());
-            // Additive metadata: declare as USED (not REQUIRED) so plain glTF viewers that don't
-            // understand KHR_character still load the asset; KHR-aware importers detect it by presence.
-            exporter.DeclareExtensionUsage(KHR_character.EXTENSION_NAME, isRequired: false);
+            // KHR_character defines no extension object; the listing is the designation. It is used, not required,
+            // so viewers that do not support it still load the asset.
+            exporter.DeclareExtensionUsage(KhrCharacterExtensionNames.Character, isRequired: false);
         }
 
         // Emits the independent KHR_node_camera_hint / KHR_node_lookat_target extensions from every passive set

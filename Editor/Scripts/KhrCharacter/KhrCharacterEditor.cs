@@ -6,10 +6,10 @@ namespace UnityGLTF.KhrCharacter.Editor
 {
     /// <summary>
     /// Inspector for <see cref="KhrCharacter"/>, whose presence marks the imported asset as containing a character
-    /// (the top-level <c>KHR_character</c> designation names no root or member nodes). Shows readiness plus a
-    /// per-capability health readout (Active / Degraded / Inert) and expression count. In Play mode it shows the
-    /// live <see cref="KhrCharacter.GetHealth"/> snapshot; at edit time it lists the baked capabilities from the
-    /// serialized data (the runtime lists only populate on Awake).
+    /// (the <c>KHR_character</c> designation in <c>extensionsUsed</c> names no root or member nodes). Shows
+    /// readiness plus a per-capability health readout (Active / Degraded / Inert) and expression count. In Play
+    /// mode it shows the live <see cref="KhrCharacter.GetHealth"/> snapshot; at edit time it lists the baked
+    /// capabilities from the serialized data (the runtime lists only populate on Awake).
     /// </summary>
     [CustomEditor(typeof(KhrCharacter))]
     public class KhrCharacterEditor : UnityEditor.Editor

@@ -119,7 +119,7 @@ namespace UnityGLTF.KhrCharacter.Tests
             {
                 Extensions = new Dictionary<string, IExtension>
                 {
-                    { KhrCharacterExtensionNames.Character, new KHR_character() },
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
                 },
             };
             var context = new KhrCharacterImportContext(null);
@@ -140,6 +140,122 @@ namespace UnityGLTF.KhrCharacter.Tests
             }
         }
 
+        private static IExtension LegacyCharacterObject() =>
+            new DefaultExtensionFactory().Deserialize(
+                null, new JProperty(KhrCharacterExtensionNames.Character, new JObject()));
+
+        private static KhrCharacter ImportDesignation(GLTFRoot root, GameObject sceneRoot)
+        {
+            var context = new KhrCharacterImportContext(null);
+            context.OnAfterImportRoot(root);
+            context.OnAfterImportScene(null, 0, sceneRoot);
+            return sceneRoot.GetComponent<KhrCharacter>();
+        }
+
+        [UnityTest]
+        public IEnumerator LegacyObjectGlb_ImportsAsADesignatedCharacter()
+        {
+            var glb = CharacterGlbBuilder.TranslationCharacter("aa").WithLegacyCharacterObject();
+            // GLTFSceneImporter logs this for every stream import; anything else is unexpected.
+            LogAssert.Expect(LogType.Warning, "No filename specified for GLTFSceneImporter, external references will not be loaded");
+            GameObject scene = null;
+            yield return glb.Import(plugin => plugin.CreateExpressionController = false, loaded => scene = loaded);
+            try
+            {
+                var hub = scene.GetComponent<KhrCharacter>();
+                Assert.IsNotNull(hub);
+                Assert.IsTrue(hub.Has(CharacterCapability.Character));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                Object.DestroyImmediate(scene);
+            }
+        }
+
+        [Test]
+        public void ListingOnly_DesignatesTheCharacter()
+        {
+            var root = new GLTFRoot
+            {
+                ExtensionsUsed = new List<string> { KhrCharacterExtensionNames.Character },
+            };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                var character = ImportDesignation(root, sceneRoot);
+                Assert.IsNotNull(character, "the extensionsUsed listing attaches the hub");
+                Assert.IsTrue(character.Has(CharacterCapability.Character));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
+        [Test]
+        public void LegacyObjectWithoutListing_IsStillDetected()
+        {
+            var root = new GLTFRoot
+            {
+                Extensions = new Dictionary<string, IExtension>
+                {
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
+                },
+            };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                var character = ImportDesignation(root, sceneRoot);
+                Assert.IsNotNull(character, "import stays lenient toward a legacy root object");
+                Assert.IsTrue(character.Has(CharacterCapability.Character));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
+        [Test]
+        public void NeitherListingNorObject_AttachesNoHub()
+        {
+            var root = new GLTFRoot { ExtensionsUsed = new List<string> { "KHR_texture_transform" } };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                Assert.IsNull(ImportDesignation(root, sceneRoot));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
+        [Test]
+        public void ListingWithLegacyObject_DesignatesWithoutLogging()
+        {
+            var root = new GLTFRoot
+            {
+                ExtensionsUsed = new List<string> { KhrCharacterExtensionNames.Character },
+                Extensions = new Dictionary<string, IExtension>
+                {
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
+                },
+            };
+            var sceneRoot = new GameObject("scene");
+            try
+            {
+                var character = ImportDesignation(root, sceneRoot);
+                Assert.IsNotNull(character);
+                Assert.IsTrue(character.Has(CharacterCapability.Character));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                Object.DestroyImmediate(sceneRoot);
+            }
+        }
+
         [Test]
         public void NodeLevelCharacter_WarnsAndAddsNoCapability()
         {
@@ -148,7 +264,7 @@ namespace UnityGLTF.KhrCharacter.Tests
                 Name = "misplaced",
                 Extensions = new Dictionary<string, IExtension>
                 {
-                    { KhrCharacterExtensionNames.Character, new KHR_character() },
+                    { KhrCharacterExtensionNames.Character, LegacyCharacterObject() },
                 },
             };
             var root = new GLTFRoot { Nodes = new List<Node> { node } };
@@ -177,10 +293,8 @@ namespace UnityGLTF.KhrCharacter.Tests
         [Test]
         public void RequiredCharacter_IsRejectedWithoutThePluginAndAcceptedWithIt()
         {
-            var factory = new KHR_character_Factory();
-            Assert.IsTrue(factory.RequiresRuntimeSupportForRequiredUse,
-                "schema recognition alone does not expose the designation to host logic");
-            GLTFProperty.TryRegisterExtension(factory);
+            Assert.IsNull(GLTFProperty.TryGetExtension(KhrCharacterExtensionNames.Character),
+                "KHR_character defines no extension object, so no schema factory can accept required use");
             var root = new GLTFRoot
             {
                 ExtensionsRequired = new List<string> { KhrCharacterExtensionNames.Character },
