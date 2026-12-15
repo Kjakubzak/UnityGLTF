@@ -247,14 +247,13 @@ namespace UnityGLTF.KhrCharacter.Tests
             return n;
         }
 
-        // ── X1: skeleton-only export keeps the root KHR_character; no (empty) expression extension ──
+        // ── X1: skeleton-only export keeps the KHR_character listing; no (empty) expression extension ──
 
         [Test]
         public void SkeletonOnlyExport_EmitsRootCharacter_NoExpressionExtension()
         {
-            // X1: a character with a skeleton but ZERO expressions must still emit the root KHR_character
-            // extension (the import gate, F2) and the skeleton mapping, and must NOT emit an (empty)
-            // KHR_character_expression extension.
+            // X1: a character with a skeleton but ZERO expressions must still list KHR_character (the import gate)
+            // and emit the skeleton mapping, and must NOT emit an (empty) KHR_character_expression extension.
             var root = new GameObject("char");
             _created.Add(root);
             var hips = new GameObject("Hips").transform; hips.SetParent(root.transform, false);
@@ -271,8 +270,10 @@ namespace UnityGLTF.KhrCharacter.Tests
             var gltf = ExportToGltfRoot(root);
 
             Assert.IsNotNull(gltf.Extensions, "the export must carry root extensions");
-            Assert.IsTrue(gltf.Extensions.ContainsKey(KHR_character.EXTENSION_NAME),
-                "root KHR_character must be present even with zero expressions (the import gate)");
+            CollectionAssert.Contains(gltf.ExtensionsUsed, KhrCharacterExtensionNames.Character,
+                "KHR_character must be listed even with zero expressions (the import gate)");
+            Assert.IsFalse(gltf.Extensions.ContainsKey(KhrCharacterExtensionNames.Character),
+                "KHR_character defines no extension object");
             Assert.IsTrue(gltf.Extensions.ContainsKey(KHR_character_skeleton_mapping.EXTENSION_NAME),
                 "the skeleton mapping must still be emitted");
             Assert.IsFalse(gltf.Extensions.ContainsKey(KHR_character_expression.EXTENSION_NAME),
