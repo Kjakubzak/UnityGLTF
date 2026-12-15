@@ -32,7 +32,7 @@ not satisfy an extension's required-use support contract.
 
 Listing `KHR_character` in `extensionsUsed` designates the asset as containing at most one character. The
 designation names no root, member, or owned nodes, so the hub never resolves or stores a node for it. The extension
-defines no extension object (spec: Kjakubzak/glTF `kjakubzak/avatar_ext`, listing-only change). Import stays
+defines no extension object (spec: KhronosGroup/glTF#2512 @ `d854c22f`). Import stays
 lenient toward legacy assets: a root `KHR_character` object, with or without the listing, still opens the character
 gate and loads silently as an unknown extension whose members carry no meaning. A node-level `KHR_character` logs a
 placement warning and adds no capability. With the import plugin enabled, `KHR_character` in `extensionsRequired` is
