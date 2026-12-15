@@ -156,6 +156,8 @@ namespace UnityGLTF.KhrCharacter.Tests
         public IEnumerator LegacyObjectGlb_ImportsAsADesignatedCharacter()
         {
             var glb = CharacterGlbBuilder.TranslationCharacter("aa").WithLegacyCharacterObject();
+            // GLTFSceneImporter logs this for every stream import; anything else is unexpected.
+            LogAssert.Expect(LogType.Warning, "No filename specified for GLTFSceneImporter, external references will not be loaded");
             GameObject scene = null;
             yield return glb.Import(plugin => plugin.CreateExpressionController = false, loaded => scene = loaded);
             try
